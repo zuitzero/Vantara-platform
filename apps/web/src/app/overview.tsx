@@ -1,4 +1,6 @@
 'use client';
+import { relativeAge } from "./translate";
+import { useI18n } from "./i18n";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hotelCalendarDay } from './stay-date';
@@ -43,15 +45,6 @@ type OverviewData = {
 const OPEN_REQUEST_STATUSES = new Set(['CREATED', 'ACKNOWLEDGED', 'IN_PROGRESS']);
 const ACTIVE_RESERVATION_STATUSES = new Set(['PENDING', 'CONFIRMED', 'CHECKED_IN']);
 
-function ageLabel(value: string) {
-  const minutes = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 60000));
-  if (minutes < 1) return 'now';
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
-}
-
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { credentials: 'include', cache: 'no-store' });
   if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
@@ -59,6 +52,7 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 export function Overview({ base, onOpenRooms }: { base: string; onOpenRooms: () => void }) {
+  const { t, locale } = useI18n();
   const [data, setData] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -141,62 +135,64 @@ export function Overview({ base, onOpenRooms }: { base: string; onOpenRooms: () 
   }, [data]);
 
   if (loading) {
-    return <section className="overview-state" aria-live="polite"><span className="state-signal" />Synchronizing hotel operations...</section>;
+    return <section className="overview-state" aria-live="polite"><span className="state-signal" />{t("Synchronizing hotel operations...")}</section>;
   }
 
   if (error || !summary) {
-    return <section className="overview-state overview-error"><div><strong>Live overview unavailable</strong><span>{error ?? 'No operational data is available.'}</span></div><button onClick={() => void load()}>Retry</button></section>;
+    return <section className="overview-state overview-error"><div><strong>{t("Live overview unavailable")}</strong><span>{error ?? 'No operational data is available.'}</span></div><button onClick={() => void load()}>{t("Retry")}</button></section>;
   }
 
   return <>
-    <div className="truth-banner"><span className="truth-signal" /><div><strong>Hotel operations</strong><span>Arrivals and departures follow each property’s local date.</span></div><button onClick={() => void load()}>Refresh</button></div>
+    <div className="truth-banner"><span className="truth-signal" /><div><strong>{t("Hotel operations")}</strong><span>{t("Arrivals and departures follow each property’s local date.")}</span></div><button onClick={() => void load()}>{t("Refresh")}</button></div>
 
-    <section className="metrics" aria-label="Live hotel metrics">
-      <Metric label="Active guests" value={summary.activeGuests} detail="Guest profiles currently active" />
-      <Metric label="Active reservations" value={summary.activeReservations} detail="Pending, confirmed or checked in" />
-      <Metric label="Open requests" value={summary.openRequests} detail="Created, acknowledged or in progress" />
-      <Metric label="Urgent requests" value={summary.urgentRequests} detail={summary.urgentRequests > 0 ? 'Immediate attention required' : 'No urgent requests'} danger={summary.urgentRequests > 0} />
+    <section className="metrics" aria-label={t("Live hotel metrics")}>
+      <Metric label={t("Active guests")} value={summary.activeGuests} detail="Guest profiles currently active" />
+      <Metric label={t("Active reservations")} value={summary.activeReservations} detail="Pending, confirmed or checked in" />
+      <Metric label={t("Open requests")} value={summary.openRequests} detail="Created, acknowledged or in progress" />
+      <Metric label={t("Urgent requests")} value={summary.urgentRequests} detail={summary.urgentRequests > 0 ? 'Immediate attention required' : 'No urgent requests'} danger={summary.urgentRequests > 0} />
     </section>
 
     <section className="grid command-grid">
       <div className="panel operations-chart">
-        <div className="panel-head"><div><span className="panel-kicker">Reservations</span><h2>Stay pipeline</h2></div><span className="panel-meta">LIVE TENANT DATA</span></div>
+        <div className="panel-head"><div><span className="panel-kicker">{t("Reservations")}</span><h2>{t("Stay pipeline")}</h2></div><span className="panel-meta">{t("LIVE TENANT DATA")}</span></div>
         <div className="status-bars">
-          {summary.reservationStates.map(([label, count]) => <div className="status-row" key={label}><div className="status-row-head"><span>{label}</span><strong>{count}</strong></div><div className="status-track"><i style={{ width: `${Math.max(count > 0 ? 8 : 0, (count / summary.maxState) * 100)}%` }} /></div></div>)}
+          {summary.reservationStates.map(([label, count]) => <div className="status-row" key={t(label)}><div className="status-row-head"><span>{t(label)}</span><strong>{count}</strong></div><div className="status-track"><i style={{ width: `${Math.max(count > 0 ? 8 : 0, (count / summary.maxState) * 100)}%` }} /></div></div>)}
         </div>
       </div>
 
       <div className="panel">
-        <div className="panel-head"><div><span className="panel-kicker">Today</span><h2>Hotel pulse</h2></div><span className="live-label"><i /> LIVE</span></div>
-        <Pulse label="Arrivals" detail="Reservations checking in today" value={summary.arrivals} />
-        <Pulse label="Departures" detail="Reservations checking out today" value={summary.departures} />
-        <Pulse label="In house" detail="Reservations currently checked in" value={summary.checkedIn} />
-        <Pulse label="Open requests" detail="Operational guest queue" value={summary.openRequests} />
+        <div className="panel-head"><div><span className="panel-kicker">{t("Today")}</span><h2>{t("Hotel pulse")}</h2></div><span className="live-label"><i />{t("LIVE")}</span></div>
+        <Pulse label={t("Arrivals")} detail="Reservations checking in today" value={summary.arrivals} />
+        <Pulse label={t("Departures")} detail="Reservations checking out today" value={summary.departures} />
+        <Pulse label={t("In house")} detail="Reservations currently checked in" value={summary.checkedIn} />
+        <Pulse label={t("Open requests")} detail="Operational guest queue" value={summary.openRequests} />
       </div>
     </section>
 
     <section className="grid lower command-grid">
       <div className="panel">
-        <div className="panel-head"><div><span className="panel-kicker">Guest operations</span><h2>Recent open requests</h2></div><span className="panel-meta">{summary.recentRequests.length} SHOWN</span></div>
+        <div className="panel-head"><div><span className="panel-kicker">{t("Guest operations")}</span><h2>{t("Recent open requests")}</h2></div><span className="panel-meta">{summary.recentRequests.length}{t("SHOWN")}</span></div>
         {summary.recentRequests.length === 0
-          ? <div className="overview-empty">No open guest requests. The queue is clear.</div>
-          : summary.recentRequests.map((request) => <div className="request" key={request.id}><div><strong>{request.title}</strong><span>{request.room?.number ? `Room ${request.room.number} · ` : ''}{request.guest ? `${request.guest.firstName} ${request.guest.lastName} · ` : ''}{ageLabel(request.createdAt)}</span></div><b className={request.priority === 'URGENT' ? 'danger-pill' : ''}>{request.status.replaceAll('_', ' ')}</b></div>)}
+          ? <div className="overview-empty">{t("No open guest requests. The queue is clear.")}</div>
+          : summary.recentRequests.map((request) => <div className="request" key={request.id}><div><strong>{request.title}</strong><span>{request.room?.number ? `Room ${request.room.number} · ` : ''}{request.guest ? `${request.guest.firstName} ${request.guest.lastName} · ` : ''}{relativeAge(request.createdAt, locale)}</span></div><b className={request.priority === 'URGENT' ? 'danger-pill' : ''}>{t(request.status.replaceAll('_', ' '))}</b></div>)}
       </div>
 
       <div className="panel">
-        <div className="panel-head"><div><span className="panel-kicker">Inventory</span><h2>Room readiness</h2></div><button className="refresh-button" onClick={onOpenRooms}>Open rooms</button></div>
-        {summary.roomCount === 0 ? <div className="overview-empty">No rooms in inventory yet.</div>
-          : <><Pulse label="Available for check-in" detail="Vacant and ready" value={summary.readyRooms} />
-            <Pulse label="Not ready" detail="Cleaning, maintenance or out of service" value={summary.blockedRooms} /></>}
+        <div className="panel-head"><div><span className="panel-kicker">{t("Inventory")}</span><h2>{t("Room readiness")}</h2></div><button className="refresh-button" onClick={onOpenRooms}>{t("Open rooms")}</button></div>
+        {summary.roomCount === 0 ? <div className="overview-empty">{t("No rooms in inventory yet.")}</div>
+          : <><Pulse label={t("Available for check-in")} detail="Vacant and ready" value={summary.readyRooms} />
+            <Pulse label={t("Not ready")} detail="Cleaning, maintenance or out of service" value={summary.blockedRooms} /></>}
       </div>
     </section>
   </>;
 }
 
 function Metric({ label, value, detail, danger = false }: { label: string; value: number; detail: string; danger?: boolean }) {
-  return <div className={`metric-card ${danger ? 'metric-danger' : ''}`}><span>{label}</span><strong>{String(value).padStart(2, '0')}</strong><small>{detail}</small></div>;
+  const { t, locale } = useI18n();
+  return <div className={`metric-card ${danger ? 'metric-danger' : ''}`}><span>{t(label)}</span><strong>{String(value).padStart(2, '0')}</strong><small>{t(detail)}</small></div>;
 }
 
 function Pulse({ label, detail, value }: { label: string; detail: string; value: number }) {
-  return <div className="pulse"><div><strong>{label}</strong><span>{detail}</span></div><b>{String(value).padStart(2, '0')}</b></div>;
+  const { t, locale } = useI18n();
+  return <div className="pulse"><div><strong>{t(label)}</strong><span>{t(detail)}</span></div><b>{String(value).padStart(2, '0')}</b></div>;
 }

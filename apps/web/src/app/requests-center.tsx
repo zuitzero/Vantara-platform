@@ -1,4 +1,6 @@
 'use client';
+import { relativeAge } from "./translate";
+import { useI18n } from "./i18n";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -24,6 +26,7 @@ const actionLabels: Partial<Record<RequestItem['status'], string>> = { CREATED: 
 const isOpen = (status: RequestItem['status']) => status !== 'COMPLETED' && status !== 'CANCELLED';
 
 export function RequestsCenter({ focusedRequestId, onFocusConsumed }: { focusedRequestId?: string | null; onFocusConsumed?: () => void }) {
+  const { t, locale } = useI18n();
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [filter, setFilter] = useState<(typeof statuses)[number]>('OPEN');
   const [loading, setLoading] = useState(true);
@@ -98,36 +101,37 @@ export function RequestsCenter({ focusedRequestId, onFocusConsumed }: { focusedR
     <section className="requests-center">
       <div className="requests-hero">
         <div>
-          <span className="panel-kicker">OPERATIONS / GUEST COMMUNICATION</span>
-          <h2>Requests center</h2>
-          <p>Every guest request, from arrival to completion, in one operational queue.</p>
+          <span className="panel-kicker">{t("OPERATIONS / GUEST COMMUNICATION")}</span>
+          <h2>{t("Requests center")}</h2>
+          <p>{t("Every guest request, from arrival to completion, in one operational queue.")}</p>
         </div>
-        <button className="refresh-button" onClick={() => void load()} disabled={loading || !!updating}>↻ {loading ? 'Syncing' : 'Sync'}</button>
+        <button className="refresh-button" onClick={() => void load()} disabled={loading || !!updating}>{t("↻")}{t(loading ? t('Syncing') : t('Sync'))}</button>
       </div>
 
       <div className="request-stats">
-        <Stat label="Open" value={String(open)} />
-        <Stat label="Urgent" value={String(urgent)} tone={urgent ? 'danger' : ''} />
-        <Stat label="Total" value={String(requests.length)} />
+        <Stat label={t("Open")} value={String(open)} />
+        <Stat label={t("Urgent")} value={String(urgent)} tone={urgent ? 'danger' : ''} />
+        <Stat label={t("Total")} value={String(requests.length)} />
 
       </div>
 
+      <p className="operational-guidance" role="note">{t('Request completion does not complete housekeeping work. Finish the assigned task separately.')}</p>
       <div className="request-toolbar">
         <div className="request-filters">
           {statuses.map((status) => (
-            <button key={status} className={filter === status ? 'selected' : ''} onClick={() => setFilter(status)} aria-pressed={filter === status}>{status.replaceAll('_', ' ')}</button>
+            <button key={status} className={filter === status ? 'selected' : ''} onClick={() => setFilter(status)} aria-pressed={filter === status}>{t(status.replaceAll('_', ' '))}</button>
           ))}
         </div>
-        <span className="queue-count">{visible.length} {visible.length === 1 ? 'request' : 'requests'}</span>
+        <span className="queue-count">{visible.length} {visible.length === 1 ? t('request') : t('requests')}</span>
       </div>
 
-      {mutationError && <div className="request-error" role="alert">{mutationError} <button className="refresh-button" onClick={() => void load()}>Refresh queue</button></div>}
+      {mutationError && <div className="request-error" role="alert">{t(mutationError)} <button className="refresh-button" onClick={() => void load()}>{t("Refresh queue")}</button></div>}
       {loading ? (
-        <div className="request-empty"><span className="loading-orb" /><strong>Loading operational queue</strong><span>Connecting to Vantara source of truth...</span></div>
+        <div className="request-empty"><span className="loading-orb" /><strong>{t("Loading operational queue")}</strong><span>{t("Connecting to Vantara source of truth...")}</span></div>
       ) : loadError ? (
-        <div className="request-empty" role="alert"><strong>{loadError}</strong><button className="refresh-button" onClick={() => void load()}>Retry</button></div>
+        <div className="request-empty" role="alert"><strong>{t(loadError)}</strong><button className="refresh-button" onClick={() => void load()}>{t("Retry")}</button></div>
       ) : visible.length === 0 ? (
-        <div className="request-empty"><span className="empty-mark">✓</span><strong>No requests in this view</strong><span>The queue is clear for this status filter.</span></div>
+        <div className="request-empty"><span className="empty-mark">{t("✓")}</span><strong>{t("No requests in this view")}</strong><span>{t("The queue is clear for this status filter.")}</span></div>
       ) : (
         <div className="request-list">
           {visible.map((request) => <RequestCard key={request.id} request={request} highlighted={focusedRequestId === request.id} updating={!!updating} isUpdatingThis={updating === request.id} onAdvance={updateStatus} />)}
@@ -138,39 +142,31 @@ export function RequestsCenter({ focusedRequestId, onFocusConsumed }: { focusedR
 }
 
 function Stat({ label, value, tone = '' }: { label: string; value: string; tone?: string }) {
-  return <div className={`request-stat ${tone}`}><span>{label}</span><strong>{value}</strong></div>;
+  const { t, locale } = useI18n();
+  return <div className={`request-stat ${tone}`}><span>{t(label)}</span><strong>{value}</strong></div>;
 }
 
 function RequestCard({ request, updating, isUpdatingThis, highlighted, onAdvance }: { request: RequestItem; updating: boolean; isUpdatingThis: boolean; highlighted: boolean; onAdvance: (request: RequestItem) => void }) {
+  const { t, locale } = useI18n();
   const guestName = request.guest?.name ?? ([request.guest?.firstName, request.guest?.lastName].filter(Boolean).join(' ') || 'Guest');
   const room = request.room?.number ?? request.room?.name ?? 'Unassigned';
   const next = nextStatus[request.status];
-  const age = formatAge(request.createdAt);
+  const age = relativeAge(request.createdAt, locale);
   return (
     <article id={`request-${request.id}`} tabIndex={-1} className={`request-card priority-${request.priority.toLowerCase()} ${highlighted ? 'request-highlighted' : ''}`}>
       <div className="request-card-main">
         <div className="request-card-top">
-          <span className={`request-priority ${request.priority.toLowerCase()}`}>{request.priority}</span>
+          <span className={`request-priority ${request.priority.toLowerCase()}`}>{t(request.priority)}</span>
           <span className="request-age">{age}</span>
         </div>
         <h3>{request.title}</h3>
         <p>{request.message}</p>
-        <div className="request-meta"><span>ROOM <b>{room}</b></span><span>GUEST <b>{guestName}</b></span><span>CATEGORY <b>{request.category.replace('_', ' ')}</b></span></div>
+        <div className="request-meta"><span>{t("ROOM")}<b>{room}</b></span><span>{t("GUEST")}<b>{guestName}</b></span><span>{t("CATEGORY")}<b>{t(request.category.replace('_', ' '))}</b></span></div>
       </div>
       <div className="request-card-side">
-        <span className={`request-status ${request.status.toLowerCase()}`}><i /> {request.status.replace('_', ' ')}</span>
-        {next ? <button className="advance-button" onClick={() => onAdvance(request)} disabled={updating}>{isUpdatingThis ? 'Updating...' : actionLabels[request.status]}</button> : <span className="completed-label">✓ {request.status === 'COMPLETED' ? 'Completed' : 'Cancelled'}</span>}
+        <span className={`request-status ${request.status.toLowerCase()}`}><i /> {t(request.status.replace('_', ' '))}</span>
+        {next ? <button className="advance-button" onClick={() => onAdvance(request)} disabled={updating}>{t(isUpdatingThis ? t('Updating...') : actionLabels[request.status] ?? '')}</button> : <span className="completed-label">{t("✓")}{t(request.status === 'COMPLETED' ? t('Completed') : t('Cancelled'))}</span>}
       </div>
     </article>
   );
-}
-
-function formatAge(value: string) {
-  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
-  if (seconds < 60) return 'Just now';
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.floor(hours / 24)}d ago`;
 }

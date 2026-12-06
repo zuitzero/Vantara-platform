@@ -22,7 +22,7 @@ export function useRealtimeNotifications(
 ) {
   useEffect(() => {
     if (!enabled) return;
-    const socket = io(realtimeUrl(process.env.NEXT_PUBLIC_REALTIME_URL, process.env.NODE_ENV === 'production', window.location.origin), {
+    const socket = io(realtimeUrl(process.env.NEXT_PUBLIC_REALTIME_URL, process.env.NODE_ENV === 'production', window.location.origin, process.env.NEXT_PUBLIC_PILOT_LOCAL === 'synthetic-local-only'), {
       path: '/socket.io',
       withCredentials: true,
       transports: ['websocket'],

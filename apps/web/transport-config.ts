@@ -10,7 +10,20 @@ function exactOrigin(value: string, https: boolean): URL {
   return url;
 }
 
+function loopbackHttp(value: string): URL {
+  const url = exactOrigin(value, false);
+  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1' || !url.port || Number(url.port) < 1024) throw new Error('Synthetic local transport requires explicit IPv4 loopback ports.');
+  return url;
+}
 export function webTransport(env: Environment) {
+  // Explicit, build-scoped local production Web. API security mode is unchanged.
+  if (env.NEXT_PUBLIC_PILOT_LOCAL !== undefined) {
+    if (env.NEXT_PUBLIC_PILOT_LOCAL !== 'synthetic-local-only' || env.VANTARA_ENV !== 'local' || env.PILOT01_DEMO !== 'synthetic-local-only') throw new Error('Local demo transport requires explicit synthetic local configuration.');
+    const origin = loopbackHttp(env.WEB_ORIGIN ?? '');
+    const upstream = loopbackHttp(env.API_INTERNAL_URL ?? '');
+    if (origin.origin === upstream.origin || env.NEXT_PUBLIC_API_URL !== '/api' || env.NEXT_PUBLIC_REALTIME_URL !== upstream.origin) throw new Error('Local demo requires distinct explicit loopback Web/API origins.');
+    return { upstream: upstream.origin };
+  }
   const cloud = env.NODE_ENV === 'production' || (env.VANTARA_ENV !== undefined && env.VANTARA_ENV !== 'local');
   const upstream = env.API_INTERNAL_URL ?? (cloud ? '' : 'http://localhost:3001');
   const internal = exactOrigin(upstream, false);
@@ -24,7 +37,11 @@ export function webTransport(env: Environment) {
 }
 
 // HTTP /api is a prefix. Socket.IO uses an origin, namespace /realtime and path /socket.io.
-export function realtimeUrl(override: string | undefined, production: boolean, browserOrigin: string): string {
+export function realtimeUrl(override: string | undefined, production: boolean, browserOrigin: string, syntheticLocal = false): string {
+  if (syntheticLocal) {
+    loopbackHttp(browserOrigin);
+    return `${loopbackHttp(override ?? browserOrigin).origin}/realtime`;
+  }
   const origin = override ?? (production ? browserOrigin : 'http://localhost:3001');
   exactOrigin(origin, production);
   if (production && origin !== browserOrigin) throw new Error('Realtime requires the browser same origin.');
