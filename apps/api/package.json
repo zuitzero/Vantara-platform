@@ -12,7 +12,9 @@
     "demo:setup": "node scripts/pilot01.cjs setup",
     "demo:reset": "node scripts/pilot01.cjs reset",
     "test:connect-db": "CONNECT_SEC02_DB_TEST=1 jest --runInBand --runTestsByPath src/connect/persistence/guest-access.postgres.spec.ts",
-    "test:pilot": "PILOT01_INTEGRATION=1 jest --runInBand --runTestsByPath src/connect/pilot01.integration.spec.ts"
+    "test:pilot": "PILOT01_INTEGRATION=1 jest --runInBand --runTestsByPath src/connect/pilot01.integration.spec.ts",
+    "demo:prepare": "node scripts/pilot02-prepare.cjs",
+    "test:pilot-rc": "PILOT02_PREPARE_INTEGRATION=1 jest --runInBand --runTestsByPath src/connect/pilot02-prepare.integration.spec.ts"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -40,4 +42,3 @@
     "prisma": "6.19.3"
   }
 }
-

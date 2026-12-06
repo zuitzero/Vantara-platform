@@ -54,17 +54,20 @@ async function provision(db, command, password, now = new Date()) {
     // Reset archives rather than deletes: revoke old guest links and create a new
     // independent stay/room. Existing requests/history/reservations are retained.
     await tx.guestConnectAccess.updateMany({ where: { tenantId: { in: ['pilot01-demo-a', 'pilot01-demo-b'] }, reservation: { notes: MARKER } }, data: { revokedAt: now } });
+    await appendScenario(tx, now);
+    return { created: true };
+  }, { isolationLevel: 'Serializable', timeout: 30000 });
+}
+async function appendScenario(tx, now, friendly = false) {
     const run = randomUUID();
     for (const side of ['a', 'b']) {
       const tenantId = ids(side).tenant;
-      const property = await tx.property.create({ data: { tenantId, name: `DEMO ${side.toUpperCase()} ${run}` } });
+      const property = await tx.property.create({ data: { tenantId, name: friendly ? `DEMO Hotel ${side.toUpperCase()} · ${String(await tx.property.count({where:{tenantId}}) + 1).padStart(2, '0')}` : `DEMO ${side.toUpperCase()} ${run}` } });
       const type = await tx.roomType.create({ data: { propertyId: property.id, name: 'DEMO King', code: 'DEMO-KING' } });
       const room = await tx.room.create({ data: { propertyId: property.id, roomTypeId: type.id, number: '101', occupancyStatus: 'VACANT', readinessStatus: 'READY' } });
       const guest = await tx.guest.create({ data: { tenantId, propertyId: property.id, firstName: 'DEMO', lastName: `Guest ${side.toUpperCase()}`, email: `guest-${side}-${run}@pilot01.example.invalid` } });
       await tx.reservation.create({ data: { tenantId, propertyId: property.id, roomTypeId: type.id, roomId: room.id, guestId: guest.id, confirmationCode: `DEMO-${side.toUpperCase()}-${run}`, status: 'CONFIRMED', checkIn: now, checkOut: new Date(now.getTime() + 2 * 86400000), adults: 1, children: 0, notes: MARKER } });
     }
-    return { created: true };
-  }, { isolationLevel: 'Serializable', timeout: 30000 });
 }
 async function main() {
   let db;
@@ -81,4 +84,4 @@ async function main() {
   } finally { try { await db?.$disconnect(); } catch { process.exitCode = 1; } }
 }
 if (require.main === module) void main();
-module.exports = { configuration, databaseConfiguration, matches, provision, ids, MARKER };
+module.exports = { configuration, databaseConfiguration, matches, passwordHash, appendScenario, provision, ids, MARKER };
