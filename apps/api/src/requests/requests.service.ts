@@ -203,6 +203,9 @@ export class RequestsService {
       });
 
       if (changed) {
+        await auditMutation(tx, tenantId, AuditAction.UPDATE, 'guest_request', request.id, {
+          previousStatus: current.status, status,
+        });
         const event = guestRequestStatusNotification({ tenantId, guestId: request.guestId, requestId: request.id, status });
         if (event) await this.notifications.queue(tx, event);
       }

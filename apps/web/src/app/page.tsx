@@ -1,4 +1,5 @@
 'use client';
+import { LanguageSelector, useI18n } from "./i18n";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BillingCenter } from './billing-center';
@@ -46,6 +47,7 @@ const nav: NavItem[] = [
 ];
 
 export default function Home() {
+  const { t, locale } = useI18n();
   const [active, setActive] = useState('Overview');
   const [reservationGuestId, setReservationGuestId] = useState<string | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -235,19 +237,19 @@ export default function Home() {
   }, []);
 
   if (workspaceLoading) {
-    return <main className="workspace-gate"><div className="gate-panel"><span className="state-signal" /><strong>Opening Hotel Command Center</strong><span>Resolving authenticated workspace and tenant context...</span></div></main>;
+    return <main className="workspace-gate"><LanguageSelector /><div className="gate-panel"><span className="state-signal" /><strong>{t("Opening Hotel Command Center")}</strong><span>{t("Resolving authenticated workspace and tenant context...")}</span></div></main>;
   }
 
   if (workspaceError) {
-    return <main className="workspace-gate"><div className="gate-panel gate-error" role="alert"><strong>Workspace unavailable</strong><span>Vantara could not reach your authenticated workspace.</span><button className="refresh-button" onClick={() => void loadWorkspace()}>Retry</button></div></main>;
+    return <main className="workspace-gate"><LanguageSelector /><div className="gate-panel gate-error" role="alert"><strong>{t("Workspace unavailable")}</strong><span>{t("Vantara could not reach your authenticated workspace.")}</span><button className="refresh-button" onClick={() => void loadWorkspace()}>{t("Retry")}</button></div></main>;
   }
 
   if (!workspace) {
-    return <main className="workspace-gate"><div className="gate-panel"><strong>Sign in to Vantara</strong><span>Open your hotel workspace to continue.</span><a href="/onboarding">Sign in →</a></div></main>;
+    return <main className="workspace-gate"><LanguageSelector /><div className="gate-panel"><strong>{t("Sign in to Vantara")}</strong><span>{t("Open your hotel workspace to continue.")}</span><a href="/onboarding">{t("Sign in →")}</a></div></main>;
   }
 
   if (!isHotelRole) {
-    return <main className="workspace-gate"><div className="gate-panel gate-error"><strong>Hotel workspace required</strong><span>This Command Center is restricted to HOTEL_ADMIN and HOTEL_STAFF memberships.</span></div></main>;
+    return <main className="workspace-gate"><LanguageSelector /><div className="gate-panel gate-error"><strong>{t("Hotel workspace required")}</strong><span>{t("This Command Center is restricted to HOTEL_ADMIN and HOTEL_STAFF memberships.")}</span></div></main>;
   }
 
   let content = <Overview base={base} onOpenRooms={() => setActive('Rooms')} />;
@@ -263,39 +265,39 @@ export default function Home() {
   if (active === 'Maintenance') content = <OperationsCenter key="maintenance" base={base} mode="maintenance" canManage={isHotelRole} />;
 
   return <main className="workspace" key={scope}>
-    <aside className="sidebar">
-      <div className="brand"><span className="brand-mark">V</span><span>VANTARA</span><small>HOTEL OPERATING SYSTEM</small></div>
-      <div className="hotel-card"><div className="eyebrow">Active property</div><div className="hotel-name">{hotel}</div><div className="hotel-meta"><span className="signal-dot" />{plan} · {workspace.subscription?.status ?? 'UNSUBSCRIBED'}</div></div>
-      <nav className="nav" aria-label="Hotel modules">
-        <div className="nav-label">Workspace</div>{isHotelAdmin && <a className="refresh-button" href="/onboarding">Initial hotel setup →</a>}
-        {visibleNav.map((item) => <button key={item.label} aria-current={active === item.label ? 'page' : undefined} className={`${active === item.label ? 'active' : ''} ${!item.live ? 'nav-disabled' : ''}`} onClick={() => item.live && setActive(item.label)} disabled={!item.live} title={!item.live ? `${item.label} module is next in the roadmap` : undefined}><span className="nav-glyph">{item.glyph}</span>{item.label}{item.live && item.label !== 'Overview' && <span className="nav-count">LIVE</span>}{!item.live && <span className="nav-soon">SOON</span>}</button>)}
+    <aside className="sidebar"><LanguageSelector />
+      <div className="brand"><span className="brand-mark">{t("V")}</span><span>{t("VANTARA")}</span><small>{t("HOTEL OPERATING SYSTEM")}</small></div>
+      <div className="hotel-card"><div className="eyebrow">{t("Active property")}</div><div className="hotel-name">{hotel}</div><div className="hotel-meta"><span className="signal-dot" />{t(plan)}{t(" · ")}{t(workspace.subscription?.status ?? 'UNSUBSCRIBED')}</div></div>
+      <nav className="nav" aria-label={t("Hotel modules")}>
+        <div className="nav-label">{t("Workspace")}</div>{isHotelAdmin && <a className="refresh-button" href="/onboarding">{t("Initial hotel setup →")}</a>}
+        {visibleNav.map((item) => <button key={item.label} aria-current={active === item.label ? 'page' : undefined} className={`${active === item.label ? 'active' : ''} ${!item.live ? 'nav-disabled' : ''}`} onClick={() => item.live && setActive(item.label)} disabled={!item.live} title={!item.live ? `${t(item.label)} module is next in the roadmap` : undefined}><span className="nav-glyph">{item.glyph}</span>{t(item.label)}{item.live && item.label !== 'Overview' && <span className="nav-count">{t("LIVE")}</span>}{!item.live && <span className="nav-soon">{t("SOON")}</span>}</button>)}
       </nav>
-      <div className="sidebar-footer"><div className="system-line"><span className="signal-dot" /> TENANT CONTEXT ACTIVE</div><div className="user"><div className="avatar">{name.slice(0, 1).toUpperCase()}</div><div><strong>{name}</strong><span>{role}</span></div></div><button className="refresh-button" disabled={loggingOut} onClick={() => void logout()}>{loggingOut ? 'Signing out…' : 'Sign out'}</button>{sessionError && <p role="alert">{sessionError}</p>}</div>
+      <div className="sidebar-footer"><div className="system-line"><span className="signal-dot" />{t("TENANT CONTEXT ACTIVE")}</div><div className="user"><div className="avatar">{name.slice(0, 1).toUpperCase()}</div><div><strong>{name}</strong><span>{t(role)}</span></div></div><button className="refresh-button" disabled={loggingOut} onClick={() => void logout()}>{t(loggingOut ? t('Signing out…') : t('Sign out'))}</button>{sessionError && <p role="alert">{t(sessionError)}</p>}</div>
     </aside>
 
     <section className="main">
       <header className="topbar">
-        <div><div className="breadcrumb">VANTARA / HOTEL COMMAND CENTER / {active.toUpperCase()}</div><h1>{greeting}, {name.split(' ')[0]}.</h1><p>Live operational view of {hotel}.</p></div>
+        <div><div className="breadcrumb">{t("VANTARA / HOTEL COMMAND CENTER / ")}{t(active).toUpperCase()}</div><h1>{t(greeting)}{t(", ")}{name.split(' ')[0]}{t(".")}</h1><p>{t("Live operational view of ")}{hotel}{t(".")}</p></div>
         <div className="topbar-actions">
           <button className={`notification-button ${livePulse ? 'live-pulse' : ''}`} onClick={() => {
             setShowNotifications(!showNotifications);
             if (!showNotifications) void refreshUnread();
-          }} aria-label="Notifications" aria-expanded={showNotifications}>◌{notifications.length > 0 && <b>{notifications.length}</b>}</button>
+          }} aria-label={t("Notifications")} aria-expanded={showNotifications}>{t("◌")}{notifications.length > 0 && <b>{notifications.length}</b>}</button>
           {showNotifications && <div className="notification-popover">
-            <div className="popover-head"><strong>Notifications</strong>{notificationStatus === 'ready' && <span>{notifications.length} unread</span>}</div>
-            {notificationStatus === 'loading' && <div className="empty-notifications" role="status">Loading notifications…</div>}
-            {notificationStatus === 'error' && <div className="empty-notifications" role="alert">Unable to sync unread notifications. <button className="refresh-button" onClick={() => void refreshUnread()}>Retry</button></div>}
-            {notificationStatus === 'ready' && notifications.length === 0 && <div className="empty-notifications">No unread notifications.</div>}
-            {notifications.map(notification => <button className={`notification-item ${notification.severity.toLowerCase()}`} key={notification.id} onClick={() => void openNotification(notification)}><span className="notification-pulse" /><div><strong>{notification.title}</strong><p>{notification.message}</p></div></button>)}
+            <div className="popover-head"><strong>{t("Notifications")}</strong>{notificationStatus === 'ready' && <span>{notifications.length}{t(" unread ")}</span>}</div>
+            {notificationStatus === 'loading' && <div className="empty-notifications" role="status">{t("Loading notifications…")}</div>}
+            {notificationStatus === 'error' && <div className="empty-notifications" role="alert">{t("Unable to sync unread notifications.")}<button className="refresh-button" onClick={() => void refreshUnread()}>{t("Retry")}</button></div>}
+            {notificationStatus === 'ready' && notifications.length === 0 && <div className="empty-notifications">{t("No unread notifications.")}</div>}
+            {notifications.map(notification => <button className={`notification-item ${notification.severity.toLowerCase()}`} key={notification.id} onClick={() => void openNotification(notification)}><span className="notification-pulse" /><div><strong>{t(notification.title)}</strong><p>{notification.type === 'housekeeping.assigned' ? t('You have a new operational assignment.') : notification.message}</p></div></button>)}
           </div>}
         </div>
       </header>
       {content}
       {toast && <div className="notification-toast" role="status" aria-live="polite">
-        <div><strong>{toast.title}</strong><p>{toast.message}</p></div>
+        <div><strong>{t(toast.title)}</strong><p>{toast.type === 'housekeeping.assigned' ? t('You have a new operational assignment.') : toast.message}</p></div>
         <div className="notification-toast-actions">
-          {requestIdFor(toast) && <button onClick={() => void openNotification(toast)}>View request</button>}
-          <button aria-label="Dismiss notification" onClick={() => setToast(null)}>Dismiss</button>
+          {requestIdFor(toast) && <button onClick={() => void openNotification(toast)}>{t("View request")}</button>}
+          <button aria-label={t("Dismiss notification")} onClick={() => setToast(null)}>{t("Dismiss")}</button>
         </div>
       </div>}
     </section>

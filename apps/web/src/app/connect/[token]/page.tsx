@@ -1,4 +1,7 @@
 'use client';
+import { LanguageSelector, useI18n } from '../../i18n';
+import { requestStatusNotice } from '../../translate';
+import { formatStayDate } from '../../stay-date';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -32,9 +35,11 @@ const categoryOptions: Record<string, { value: string; label: string }[]> = {
   FRONT_DESK: [{ value: 'FRONT_DESK', label: 'Front desk' }, { value: 'OTHER', label: 'Something else' }],
 };
 const isActive = (status: string) => status !== 'COMPLETED' && status !== 'CANCELLED';
-const formatDate = (value: string) => new Intl.DateTimeFormat('en', { dateStyle: 'medium' }).format(new Date(value));
+// Request creation/completion are instants, displayed in the browser zone.
+const formatDate = (value: string, locale: string = 'es') => new Intl.DateTimeFormat(locale === 'es' ? 'es-MX' : 'en', { dateStyle: 'medium' }).format(new Date(value));
 
 export default function ConnectPage() {
+  const { t, locale } = useI18n();
   const params = useParams<{ token: string }>();
   const token = params.token;
   const base = process.env.NEXT_PUBLIC_API_URL ?? '/api';
@@ -48,7 +53,7 @@ export default function ConnectPage() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [syncWarning, setSyncWarning] = useState(false);
-  const [statusNotice, setStatusNotice] = useState('');
+  const [statusNotice, setStatusNotice] = useState<{ title: string; status: string } | number | null>(null);
   const statusSnapshot = useRef<Map<string, string> | null>(null);
 
   const load = useCallback(async (signal?: AbortSignal, background = false) => {
@@ -63,8 +68,8 @@ export default function ConnectPage() {
       if (previous && background) {
         const changed = updated.requests.filter(request => previous.has(request.id) && previous.get(request.id) !== request.status);
         if (changed.length) setStatusNotice(changed.length === 1
-          ? `Your request "${changed[0].title}" is now ${changed[0].status.replaceAll('_', ' ').toLowerCase()}.`
-          : `${changed.length} requests have been updated by your hotel.`);
+          ? { title: changed[0].title, status: changed[0].status }
+          : changed.length);
       }
       statusSnapshot.current = nextSnapshot;
       setStay(updated);
@@ -129,58 +134,58 @@ export default function ConnectPage() {
     } finally { setSending(false); }
   };
 
-  if (loading) return <main className="connect-shell"><section className="connect-card"><div className="connect-mark">V</div><h1>Opening your stay</h1><p>Connecting securely to the hotel…</p></section></main>;
-  if (!stay) return <main className="connect-shell"><section className="connect-card"><div className="connect-mark">V</div><h1>Guest access unavailable</h1><p>{error ?? 'This Connect link is unavailable.'}</p></section></main>;
+  if (loading) return <main className="connect-shell"><section className="connect-card"><div className="connect-mark">{t("V")}</div><h1>{t("Opening your stay")}</h1><p>{t("Connecting securely to the hotel…")}</p></section></main>;
+  if (!stay) return <main className="connect-shell"><section className="connect-card"><div className="connect-mark">{t("V")}</div><h1>{t("Guest access unavailable")}</h1><p>{t(error ?? 'This Connect link is unavailable.')}</p></section></main>;
 
   const reservation = stay.reservation;
   return <main className="connect-shell">
-    <section className="connect-app">
+    <section className="connect-app"><LanguageSelector />
       <header className="connect-hero">
-        <div><span>VANTARA CONNECT</span><h1>{reservation.property.name}</h1><p>Welcome, {reservation.guest.firstName}. Your stay is connected.</p></div>
-        <div className="connect-mark">V</div>
+        <div><span>{t("VANTARA CONNECT")}</span><h1>{reservation.property.name}</h1><p>{t("Welcome, ")}{reservation.guest.firstName}{t(". Your stay is connected.")}</p></div>
+        <div className="connect-mark">{t("V")}</div>
       </header>
 
       <section className="connect-stay-card">
-        <div><span>STAY</span><strong>{formatDate(reservation.checkIn)} → {formatDate(reservation.checkOut)}</strong></div>
-        <div><span>ROOM</span><strong>{reservation.room ? `Room ${reservation.room.number}` : 'To be assigned'} · {reservation.roomType.name}</strong></div>
-        <div><span>CONFIRMATION</span><strong>{reservation.confirmationCode}</strong></div>
-        <div><span>STATUS</span><strong>{reservation.status.replaceAll('_', ' ')}</strong></div>
+        <div><span>{t("STAY")}</span><strong>{formatStayDate(reservation.checkIn, locale)}{t(" → ")}{formatStayDate(reservation.checkOut, locale)}</strong></div>
+        <div><span>{t("ROOM")}</span><strong>{reservation.room ? `${t('Room')} ${reservation.room.number}` : t('To be assigned')}{t(" · ")}{reservation.roomType.name}</strong></div>
+        <div><span>{t("CONFIRMATION")}</span><strong>{reservation.confirmationCode}</strong></div>
+        <div><span>{t("STATUS")}</span><strong>{t(reservation.status.replaceAll('_', ' '))}</strong></div>
       </section>
 
-      {error && <div className="connect-error">{error}</div>}
-      {syncWarning && <div className="connect-error" role="status">Connection interrupted. Your latest request statuses may be out of date. We will keep trying.</div>}
-      {statusNotice && <div className="connect-success" role="status">{statusNotice}<button className="connect-notice-dismiss" onClick={() => setStatusNotice('')} aria-label="Dismiss status update">×</button></div>}
+      {error && <div className="connect-error">{t(error)}</div>}
+      {syncWarning && <div className="connect-error" role="status">{t("Connection interrupted. Your latest request statuses may be out of date. We will keep trying.")}</div>}
+      {statusNotice && <div className="connect-success" role="status">{typeof statusNotice === 'number' ? (locale === 'es' ? `${statusNotice} solicitudes fueron actualizadas por tu hotel.` : `${statusNotice} requests have been updated by your hotel.`) : requestStatusNotice(statusNotice.title, statusNotice.status, locale)}<button className="connect-notice-dismiss" onClick={() => setStatusNotice(null)} aria-label={t("Dismiss status update")}>{t("×")}</button></div>}
 
       <section className="connect-panel">
-        <div className="connect-section-head"><div><span>REQUEST SOMETHING</span><h2>How can the hotel help?</h2></div><small>{activeRequests.length} active</small></div>
+        <div className="connect-section-head"><div><span>{t("REQUEST SOMETHING")}</span><h2>{t("How can the hotel help?")}</h2></div><small>{activeRequests.length}{' '}{locale === 'es' ? (activeRequests.length === 1 ? 'activa' : 'activas') : 'active'}</small></div>
         {stay.canRequest ? <div className="connect-form">
-          <div className="connect-quick-actions" role="group" aria-label="Choose what you need">
+          <div className="connect-quick-actions" role="group" aria-label={t("Choose what you need")}>
             {quickActions.map(action => <button type="button" key={action.category} className={group === action.category ? 'selected' : ''} aria-pressed={group === action.category} onClick={() => { setGroup(action.category); setCategory(action.category); setSuccess(false); }}>
-              <strong>{action.label}</strong><small>{action.description}</small>
+              <strong>{t(action.label)}</strong><small>{t(action.description)}</small>
             </button>)}
           </div>
-          <label>Tell us a little more<select value={category} onChange={event => { setCategory(event.target.value); setSuccess(false); }}>{categoryOptions[group].map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-          <label>What do you need?<input value={title} onChange={event => setTitle(event.target.value)} placeholder="Extra towels" maxLength={120} /></label>
-          <label>Details<textarea value={message} onChange={event => setMessage(event.target.value)} placeholder="Tell the hotel what would make your stay better…" maxLength={1000} /></label>
-          <button disabled={sending || !title.trim() || !message.trim()} onClick={() => void submit()}>{sending ? 'Sending…' : 'Send request'}</button>
-          {success && <p role="status" className="connect-success">Request sent! Your hotel has received it. You can see it in Stay activity below.</p>}
-        </div> : <p className="connect-muted">New requests are no longer available for this stay.</p>}
+          <label>{t("Tell us a little more")}<select value={category} onChange={event => { setCategory(event.target.value); setSuccess(false); }}>{categoryOptions[group].map(item => <option key={item.value} value={item.value}>{t(item.label)}</option>)}</select></label>
+          <label>{t("What do you need?")}<input value={title} onChange={event => setTitle(event.target.value)} placeholder={t("Extra towels")} maxLength={120} /></label>
+          <label>{t("Details")}<textarea value={message} onChange={event => setMessage(event.target.value)} placeholder={t("Tell the hotel what would make your stay better…")} maxLength={1000} /></label>
+          <button disabled={sending || !title.trim() || !message.trim()} onClick={() => void submit()}>{t(sending ? t('Sending…') : t('Send request'))}</button>
+          {success && <p role="status" className="connect-success">{t("Request sent! Your hotel has received it. You can see it in Stay activity below.")}</p>}
+        </div> : <p className="connect-muted">{t("New requests are no longer available for this stay.")}</p>}
       </section>
 
       <section className="connect-panel">
-        <div className="connect-section-head"><div><span>YOUR REQUESTS</span><h2>Active requests</h2></div><small>{activeRequests.length} active</small></div>
-        {activeRequests.length === 0 ? <p className="connect-muted">No active requests. You are all caught up.</p> : <div className="connect-requests">{activeRequests.map(request => <article key={request.id}>
-          <div><strong>{request.title}</strong><span>{request.category.replaceAll('_', ' ')}</span></div>
-          <p>{request.message}</p><small>{request.status.replaceAll('_', ' ')} · {formatDate(request.createdAt)}</small>
+        <div className="connect-section-head"><div><span>{t("YOUR REQUESTS")}</span><h2>{t("Active requests")}</h2></div><small>{activeRequests.length}{' '}{locale === 'es' ? (activeRequests.length === 1 ? 'activa' : 'activas') : 'active'}</small></div>
+        {activeRequests.length === 0 ? <p className="connect-muted">{t("No active requests. You are all caught up.")}</p> : <div className="connect-requests">{activeRequests.map(request => <article key={request.id}>
+          <div><strong>{request.title}</strong><span>{t(request.category.replaceAll('_', ' '))}</span></div>
+          <p>{request.message}</p><small>{t(request.status.replaceAll('_', ' '))}{t(" · ")}{formatDate(request.createdAt, locale)}</small>
           {request.resolutionNote && <blockquote>{request.resolutionNote}</blockquote>}
         </article>)}</div>}
       </section>
 
       <details className="connect-panel connect-history">
-        <summary className="connect-history-summary"><div><span>YOUR HISTORY</span><strong>Completed & cancelled</strong></div><small>{pastRequests.length} past <span aria-hidden="true">⌄</span></small></summary>
-        {pastRequests.length === 0 ? <p className="connect-muted">Your completed requests will appear here.</p> : <div className="connect-requests">{pastRequests.map(request => <article key={request.id}>
-          <div><strong>{request.title}</strong><span>{request.category.replaceAll('_', ' ')}</span></div>
-          <p>{request.message}</p><small>{request.status.replaceAll('_', ' ')} · {formatDate(request.completedAt ?? request.createdAt)}</small>
+        <summary className="connect-history-summary"><div><span>{t("YOUR HISTORY")}</span><strong>{t("Completed & cancelled")}</strong></div><small>{pastRequests.length}{' '}{locale === 'es' ? (pastRequests.length === 1 ? 'anterior' : 'anteriores') : 'past'}<span aria-hidden="true">{t("⌄")}</span></small></summary>
+        {pastRequests.length === 0 ? <p className="connect-muted">{t("Your completed requests will appear here.")}</p> : <div className="connect-requests">{pastRequests.map(request => <article key={request.id}>
+          <div><strong>{request.title}</strong><span>{t(request.category.replaceAll('_', ' '))}</span></div>
+          <p>{request.message}</p><small>{t(request.status.replaceAll('_', ' '))}{t(" · ")}{formatDate(request.completedAt ?? request.createdAt, locale)}</small>
           {request.resolutionNote && <blockquote>{request.resolutionNote}</blockquote>}
         </article>)}</div>}
       </details>

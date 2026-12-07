@@ -1,4 +1,6 @@
 'use client';
+import { useI18n } from "./i18n";
+import { formatStayDate } from "./stay-date";
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './reservations-center.css';
@@ -19,9 +21,9 @@ const actions: Partial<Record<Status, { status: Status; label: string }[]>> = {
   CHECKED_IN: [{ status: 'CHECKED_OUT', label: 'Check out' }],
 };
 const label = (status: string) => status.replaceAll('_', ' ');
-const date = (value: string) => new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
 
 export function ReservationsCenter({ base, canManage, initialGuestId, onGuestConsumed }: { base: string; canManage: boolean; initialGuestId?: string | null; onGuestConsumed?: () => void }) {
+  const { t, locale } = useI18n();
   const [creating, setCreating] = useState(!!initialGuestId);
   const [assigning, setAssigning] = useState<Reservation | null>(null);
   const [reservations, setReservations] = useState<Reservation[]>([]);
@@ -52,7 +54,7 @@ export function ReservationsCenter({ base, canManage, initialGuestId, onGuestCon
 
   const transition = async (reservation: Reservation, status: Status) => {
     if (!canManage || busy.current) return;
-    if ((status === 'CANCELED' || status === 'NO_SHOW') && !window.confirm(`${label(status)}: ${reservation.confirmationCode}?`)) return;
+    if ((status === 'CANCELED' || status === 'NO_SHOW') && !window.confirm(`${t(label(status))}: ${reservation.confirmationCode}?`)) return;
     busy.current = true;
     setUpdating(reservation.id);
     setMutationError(null);
@@ -93,29 +95,29 @@ export function ReservationsCenter({ base, canManage, initialGuestId, onGuestCon
 
   const visible = reservations.filter(item => filter === 'ALL' || item.status === filter);
   return <section className="reservations-center" aria-busy={loading}>
-    <div className="requests-hero"><div><span className="panel-kicker">HOTEL OPERATIONS / STAYS</span><h2>Reservations</h2><p>Tenant-scoped stays and arrivals, with lifecycle updates managed by Vantara.</p></div>
-      <div className="front-desk-actions">{canManage && <button className="advance-button" disabled={!!updating} onClick={() => setCreating(true)}>Create reservation</button>}<button className="refresh-button" disabled={loading || !!updating} onClick={() => void load()}>{loading ? 'Syncing…' : 'Refresh'}</button></div></div>
+    <div className="requests-hero"><div><span className="panel-kicker">{t("HOTEL OPERATIONS / STAYS")}</span><h2>{t("Reservations")}</h2><p>{t("Tenant-scoped stays and arrivals, with lifecycle updates managed by Vantara.")}</p></div>
+      <div className="front-desk-actions">{canManage && <button className="advance-button" disabled={!!updating} onClick={() => setCreating(true)}>{t("Create reservation")}</button>}<button className="refresh-button" disabled={loading || !!updating} onClick={() => void load()}>{loading ? t('Syncing…') : t('Refresh')}</button></div></div>
     {creating && canManage && <FrontDeskForm base={base} mode="reservation" initialGuestId={initialGuestId ?? undefined} onCancel={() => { setCreating(false); onGuestConsumed?.(); }} onSaved={async () => { setCreating(false); onGuestConsumed?.(); await load(); }} />}
     {assigning && canManage && <FrontDeskForm key={assigning.id} base={base} mode="assignment" reservation={assigning} onCancel={() => setAssigning(null)} onSaved={async () => { setAssigning(null); await load(); }} />}
-    <div className="request-toolbar"><div className="request-filters" aria-label="Reservation status">
-      {(['ALL', ...statuses] as const).map(status => <button key={status} aria-pressed={filter === status} className={filter === status ? 'selected' : ''} onClick={() => setFilter(status)}>{label(status)}</button>)}
+    <div className="request-toolbar"><div className="request-filters" aria-label={t("Reservation status")}>
+      {(['ALL', ...statuses] as const).map(status => <button key={status} aria-pressed={filter === status} className={filter === status ? 'selected' : ''} onClick={() => setFilter(status)}>{t(label(status))}</button>)}
     </div></div>
-    {mutationError && <div className="request-error" role="alert">{mutationError} Retry the action or refresh to verify the current state.</div>}
-    {loading ? <div className="request-empty" role="status">Loading reservations…</div>
-      : loadError ? <div className="request-empty" role="alert"><strong>{loadError}</strong><button className="refresh-button" onClick={() => void load()}>Retry</button></div>
-      : visible.length === 0 ? <div className="request-empty"><strong>No reservations in this view</strong><span>{filter === 'ALL' ? 'No reservations have been recorded for this hotel.' : 'Choose another status to view other stays.'}</span></div>
+    {mutationError && <div className="request-error" role="alert">{t(mutationError)}{t("Retry the action or refresh to verify the current state.")}</div>}
+    {loading ? <div className="request-empty" role="status">{t("Loading reservations…")}</div>
+      : loadError ? <div className="request-empty" role="alert"><strong>{t(loadError)}</strong><button className="refresh-button" onClick={() => void load()}>{t("Retry")}</button></div>
+      : visible.length === 0 ? <div className="request-empty"><strong>{t("No reservations in this view")}</strong><span>{filter === 'ALL' ? t('No reservations have been recorded for this hotel.') : t('Choose another status to view other stays.')}</span></div>
       : <div className="request-list">{visible.map(reservation => <article className="request-card reservation-card" key={reservation.id}>
         <div className="request-card-main"><span className="panel-kicker">{reservation.confirmationCode}</span><h3>{reservation.guest.firstName} {reservation.guest.lastName}</h3>
-          <dl className="reservation-context"><div><dt>Arrival</dt><dd>{date(reservation.checkIn)}</dd></div><div><dt>Departure</dt><dd>{date(reservation.checkOut)}</dd></div>
-            <div><dt>Room / type</dt><dd>{reservation.room ? `Room ${reservation.room.number}` : 'Unassigned'} · {reservation.roomType.name}</dd></div>
-            <div><dt>Property</dt><dd>{reservation.property.name}</dd></div><div><dt>Guests</dt><dd>{reservation.adults} adults · {reservation.children} children</dd></div></dl>
+          <dl className="reservation-context"><div><dt>{t("Arrival")}</dt><dd>{formatStayDate(reservation.checkIn, locale)}</dd></div><div><dt>{t("Departure")}</dt><dd>{formatStayDate(reservation.checkOut, locale)}</dd></div>
+            <div><dt>{t("Room / type")}</dt><dd>{reservation.room ? `${t('Room')} ${reservation.room.number}` : t('Unassigned')}{t("·")}{reservation.roomType.name}</dd></div>
+            <div><dt>{t("Property")}</dt><dd>{reservation.property.name}</dd></div><div><dt>{t("Guests")}</dt><dd>{reservation.adults}{t(" adults · ")}{reservation.children}{t(" children ")}</dd></div></dl>
           {reservation.notes && <p>{reservation.notes}</p>}
-        </div><div className="request-card-side"><span className={`request-status ${reservation.status.toLowerCase()}`}>{label(reservation.status)}</span>
-          {canManage && ['PENDING', 'CONFIRMED'].includes(reservation.status) && <button className="advance-button" disabled={!!updating} onClick={() => setAssigning(reservation)}>{reservation.room ? 'Change room' : 'Assign room'}</button>}
-          {canManage ? (actions[reservation.status] ?? []).map(action => <button className="advance-button" key={action.status} disabled={!!updating || ((action.status === 'CHECKED_IN' || action.status === 'CHECKED_OUT') && !reservation.room)} onClick={() => void transition(reservation, action.status)}>{updating === reservation.id ? 'Updating…' : action.label}</button>) : <span className="completed-label">Read only</span>}
-          {canManage && ['CONFIRMED', 'CHECKED_IN'].includes(reservation.status) && <button className="refresh-button" disabled={!!updating} onClick={() => void createConnectLink(reservation)}>{updating === reservation.id ? 'Generating…' : 'Generate Connect link'}</button>}
-          {connectLink?.reservationId === reservation.id && <div className="connect-link-box"><small>Guest link copied when permitted.</small><a href={connectLink.url} target="_blank" rel="noreferrer">Open guest portal →</a><input readOnly value={connectLink.url} onFocus={event => event.currentTarget.select()} /></div>}
-          {canManage && !reservation.room && ['CONFIRMED', 'CHECKED_IN'].includes(reservation.status) && <small>A room assignment is required.</small>}
+        </div><div className="request-card-side"><span className={`request-status ${reservation.status.toLowerCase()}`}>{t(label(reservation.status))}</span>
+          {canManage && ['PENDING', 'CONFIRMED'].includes(reservation.status) && <button className="advance-button" disabled={!!updating} onClick={() => setAssigning(reservation)}>{reservation.room ? t('Change room') : t('Assign room')}</button>}
+          {canManage ? (actions[reservation.status] ?? []).map(action => <button className="advance-button" key={action.status} disabled={!!updating || ((action.status === 'CHECKED_IN' || action.status === 'CHECKED_OUT') && !reservation.room)} onClick={() => void transition(reservation, action.status)}>{updating === reservation.id ? t('Updating…') : t(action.label)}</button>) : <span className="completed-label">{t("Read only")}</span>}
+          {canManage && ['CONFIRMED', 'CHECKED_IN'].includes(reservation.status) && <button className="refresh-button" disabled={!!updating} onClick={() => void createConnectLink(reservation)}>{updating === reservation.id ? t('Generating…') : t('Generate Connect link')}</button>}
+          {connectLink?.reservationId === reservation.id && <div className="connect-link-box"><small>{t("Guest link copied when permitted.")}</small><a href={connectLink.url} target="_blank" rel="noreferrer">{t("Open guest portal →")}</a><input readOnly value={connectLink.url} onFocus={event => event.currentTarget.select()} /></div>}
+          {canManage && !reservation.room && ['CONFIRMED', 'CHECKED_IN'].includes(reservation.status) && <small>{t("A room assignment is required.")}</small>}
         </div></article>)}</div>}
   </section>;
 }

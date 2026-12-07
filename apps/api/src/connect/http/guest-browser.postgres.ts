@@ -183,6 +183,7 @@ export function guestBrowserTests(database: () => PrismaClient) {
         ...(mobile ? { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true } : {}),
       });
       contexts.push(context);
+      await context.addInitScript(() => { if (['/', '/onboarding'].includes(location.pathname)) localStorage.setItem('vantara.language', 'en'); });
       const tab = await context.newPage();
       tab.setDefaultTimeout(6500);
       return { context, tab };

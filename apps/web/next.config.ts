@@ -9,6 +9,7 @@ if (showroom && !Reflect.get(globalThis, Symbol.for('vantara.showroom.raw-ingres
 
 const { upstream } = webTransport(process.env);
 const config: NextConfig = {
+  ...(process.env.VANTARA_ENV === 'local' && process.env.PILOT01_DEMO === 'synthetic-local-only' ? { devIndicators: false as const } : {}),
   // Legacy guest access is a bearer in the path. Keep it out of dev access logs.
   logging: { incomingRequests: showroom ? false : { ignore: [/^\/connect\//, /^\/api\/connect\//] } },
   async rewrites() {
