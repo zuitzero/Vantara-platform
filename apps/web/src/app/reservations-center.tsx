@@ -1,5 +1,6 @@
 'use client';
 import { useI18n } from "./i18n";
+import { formatStayDate } from "./stay-date";
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import './reservations-center.css';
@@ -20,7 +21,6 @@ const actions: Partial<Record<Status, { status: Status; label: string }[]>> = {
   CHECKED_IN: [{ status: 'CHECKED_OUT', label: 'Check out' }],
 };
 const label = (status: string) => status.replaceAll('_', ' ');
-const date = (value: string, locale: string) => new Intl.DateTimeFormat(locale === 'es' ? 'es-MX' : 'en', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(value));
 
 export function ReservationsCenter({ base, canManage, initialGuestId, onGuestConsumed }: { base: string; canManage: boolean; initialGuestId?: string | null; onGuestConsumed?: () => void }) {
   const { t, locale } = useI18n();
@@ -108,7 +108,7 @@ export function ReservationsCenter({ base, canManage, initialGuestId, onGuestCon
       : visible.length === 0 ? <div className="request-empty"><strong>{t("No reservations in this view")}</strong><span>{filter === 'ALL' ? t('No reservations have been recorded for this hotel.') : t('Choose another status to view other stays.')}</span></div>
       : <div className="request-list">{visible.map(reservation => <article className="request-card reservation-card" key={reservation.id}>
         <div className="request-card-main"><span className="panel-kicker">{reservation.confirmationCode}</span><h3>{reservation.guest.firstName} {reservation.guest.lastName}</h3>
-          <dl className="reservation-context"><div><dt>{t("Arrival")}</dt><dd>{date(reservation.checkIn, locale)}</dd></div><div><dt>{t("Departure")}</dt><dd>{date(reservation.checkOut, locale)}</dd></div>
+          <dl className="reservation-context"><div><dt>{t("Arrival")}</dt><dd>{formatStayDate(reservation.checkIn, locale)}</dd></div><div><dt>{t("Departure")}</dt><dd>{formatStayDate(reservation.checkOut, locale)}</dd></div>
             <div><dt>{t("Room / type")}</dt><dd>{reservation.room ? `${t('Room')} ${reservation.room.number}` : t('Unassigned')}{t("·")}{reservation.roomType.name}</dd></div>
             <div><dt>{t("Property")}</dt><dd>{reservation.property.name}</dd></div><div><dt>{t("Guests")}</dt><dd>{reservation.adults}{t(" adults · ")}{reservation.children}{t(" children ")}</dd></div></dl>
           {reservation.notes && <p>{reservation.notes}</p>}

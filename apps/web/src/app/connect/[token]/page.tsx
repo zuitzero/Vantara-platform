@@ -1,6 +1,7 @@
 'use client';
 import { LanguageSelector, useI18n } from '../../i18n';
 import { requestStatusNotice } from '../../translate';
+import { formatStayDate } from '../../stay-date';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -34,6 +35,7 @@ const categoryOptions: Record<string, { value: string; label: string }[]> = {
   FRONT_DESK: [{ value: 'FRONT_DESK', label: 'Front desk' }, { value: 'OTHER', label: 'Something else' }],
 };
 const isActive = (status: string) => status !== 'COMPLETED' && status !== 'CANCELLED';
+// Request creation/completion are instants, displayed in the browser zone.
 const formatDate = (value: string, locale: string = 'es') => new Intl.DateTimeFormat(locale === 'es' ? 'es-MX' : 'en', { dateStyle: 'medium' }).format(new Date(value));
 
 export default function ConnectPage() {
@@ -144,7 +146,7 @@ export default function ConnectPage() {
       </header>
 
       <section className="connect-stay-card">
-        <div><span>{t("STAY")}</span><strong>{formatDate(reservation.checkIn, locale)}{t(" → ")}{formatDate(reservation.checkOut, locale)}</strong></div>
+        <div><span>{t("STAY")}</span><strong>{formatStayDate(reservation.checkIn, locale)}{t(" → ")}{formatStayDate(reservation.checkOut, locale)}</strong></div>
         <div><span>{t("ROOM")}</span><strong>{reservation.room ? `${t('Room')} ${reservation.room.number}` : t('To be assigned')}{t(" · ")}{reservation.roomType.name}</strong></div>
         <div><span>{t("CONFIRMATION")}</span><strong>{reservation.confirmationCode}</strong></div>
         <div><span>{t("STATUS")}</span><strong>{t(reservation.status.replaceAll('_', ' '))}</strong></div>
